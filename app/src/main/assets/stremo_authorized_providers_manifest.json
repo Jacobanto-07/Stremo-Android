@@ -1,0 +1,196 @@
+{
+  "schemaVersion": "1.1.0",
+  "repositoryId": "repo_stremo_labs",
+  "name": "STREMO Authorized Partners",
+  "publisher": "STREMO Platform Team",
+  "description": "Authorized partner deep-link availability indexes, personal media server connectors, and verified Media3 contracts.",
+  "trustTier": "VERIFIED_PARTNER",
+  "authorizedRepository": true,
+  "generatedAtIso": "2026-12-18T12:00:00Z",
+  "plugins": [
+    {
+      "id": "plugin_manifest_validator",
+      "name": "STREMO JSON Manifest Verifier",
+      "summary": "Enforces HTTPS transport, schema compliance, SemVer upgrade detection, and authorized-integration checks.",
+      "author": "STREMO Media Labs",
+      "version": {
+        "major": 1,
+        "minor": 1,
+        "patch": 0
+      },
+      "category": "UTILITY",
+      "capabilities": ["Schema Validation", "Policy Guard", "SemVer Diff"],
+      "minAppVersionCode": 1,
+      "accentColorHex": "#38BDF8",
+      "endpointUrl": "asset://stremo_authorized_providers_manifest.json",
+      "authorizedIntegration": true,
+      "defaultConfig": {
+        "pluginId": "plugin_manifest_validator",
+        "schemaVersion": 1,
+        "fields": [
+          {
+            "type": "com.example.domain.model.PluginConfigField.ToggleField",
+            "key": "strict_schema",
+            "label": "Strict Manifest Schema Validation",
+            "description": "Rejects manifests missing required schemaVersion or authorization flags.",
+            "enabled": true
+          },
+          {
+            "type": "com.example.domain.model.PluginConfigField.ToggleField",
+            "key": "auto_discover_startup",
+            "label": "Auto-Discover on Launch",
+            "description": "Automatically refreshes verified repositories when STREMO launches.",
+            "enabled": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "plugin_authorized_availability_index",
+      "name": "Authorized Watch Availability",
+      "summary": "Resolves licensed streaming service deep-links and regional subscription availability via TMDB Watch Providers.",
+      "author": "STREMO Partner Network",
+      "version": {
+        "major": 1,
+        "minor": 0,
+        "patch": 2
+      },
+      "category": "STREAM_SOURCE",
+      "capabilities": ["Licensed Deep-Links", "Regional Availability", "4K Tier Badges"],
+      "minAppVersionCode": 1,
+      "accentColorHex": "#FBBF24",
+      "endpointUrl": "https://api.themoviedb.org/3/watch/providers/movie",
+      "authorizedIntegration": true,
+      "defaultConfig": {
+        "pluginId": "plugin_authorized_availability_index",
+        "schemaVersion": 1,
+        "fields": [
+          {
+            "type": "com.example.domain.model.PluginConfigField.ToggleField",
+            "key": "include_free_with_ads",
+            "label": "Include Ad-Supported Legal Tiers",
+            "description": "Surfaces licensed AVOD availability alongside SVOD subscriptions.",
+            "enabled": true
+          },
+          {
+            "type": "com.example.domain.model.PluginConfigField.TextField",
+            "key": "watch_region",
+            "label": "Availability Region",
+            "description": "Country code used to query licensed streaming availability.",
+            "value": "US",
+            "placeholder": "US"
+          },
+          {
+            "type": "com.example.domain.model.PluginConfigField.TextField",
+            "key": "catalog_endpoint_url",
+            "label": "Authorized Catalog Feed URL",
+            "description": "Optional HTTPS STREMO provider catalog JSON URL supplying titles and licensed sources.",
+            "value": "",
+            "placeholder": "https://.../catalog.json"
+          },
+          {
+            "type": "com.example.domain.model.PluginConfigField.TextField",
+            "key": "authorized_stream_endpoint",
+            "label": "Authorized Stream / Resolver URL",
+            "description": "Optional HTTPS STREMO JSON stream resolver URL for playback sources.",
+            "value": "",
+            "placeholder": "https://.../resolve.json"
+          }
+        ]
+      }
+    },
+    {
+      "id": "plugin_media3_source_adapter",
+      "name": "Media3 Playback Adapter",
+      "summary": "Authorized AndroidX Media3 HLS, DASH, and progressive MP4 playback resolver with adaptive bitrate and hardware decode controls.",
+      "author": "STREMO Media Labs",
+      "version": {
+        "major": 1,
+        "minor": 0,
+        "patch": 0
+      },
+      "category": "STREAM_SOURCE",
+      "capabilities": ["HLS / DASH / MP4", "Hardware Decode", "Adaptive Bitrate"],
+      "minAppVersionCode": 1,
+      "accentColorHex": "#A78BFA",
+      "endpointUrl": "asset://stremo_authorized_providers_manifest.json",
+      "authorizedIntegration": true,
+      "playbackDeferred": false,
+      "defaultConfig": {
+        "pluginId": "plugin_media3_source_adapter",
+        "schemaVersion": 1,
+        "fields": [
+          {
+            "type": "com.example.domain.model.PluginConfigField.ToggleField",
+            "key": "prefer_hardware_decoder",
+            "label": "Prefer Hardware Video Decoder",
+            "description": "Configures AndroidX Media3 hardware codec preference.",
+            "enabled": true
+          },
+          {
+            "type": "com.example.domain.model.PluginConfigField.SelectField",
+            "key": "abr_profile",
+            "label": "Adaptive Bitrate Target",
+            "description": "Preferred adaptive streaming buffer profile for Fire TV and mobile.",
+            "selectedOption": "Auto (Network Aware)",
+            "options": ["Data Saver", "Auto (Network Aware)", "Max Quality"]
+          },
+          {
+            "type": "com.example.domain.model.PluginConfigField.TextField",
+            "key": "authorized_stream_endpoint",
+            "label": "Authorized Stream / Resolver URL",
+            "description": "Optional HTTPS HLS (.m3u8), DASH (.mpd), MP4, or STREMO JSON source resolver URL.",
+            "value": "",
+            "placeholder": "https://.../stream.m3u8"
+          },
+          {
+            "type": "com.example.domain.model.PluginConfigField.TextField",
+            "key": "catalog_endpoint_url",
+            "label": "Authorized Catalog Feed URL",
+            "description": "Optional HTTPS STREMO provider catalog JSON URL for dynamic movies, seasons, and playback sources.",
+            "value": "",
+            "placeholder": "https://.../catalog.json"
+          }
+        ]
+      }
+    },
+    {
+      "id": "plugin_trakt_authorized_sync",
+      "name": "Watch History Sync Connector",
+      "summary": "Authorized OAuth watch-history and watchlist synchronization schema for cross-device STREMO libraries.",
+      "author": "STREMO Partner Network",
+      "version": {
+        "major": 1,
+        "minor": 0,
+        "patch": 0
+      },
+      "category": "UTILITY",
+      "capabilities": ["Watchlist Sync", "OAuth Contract", "Cross-Device State"],
+      "minAppVersionCode": 1,
+      "accentColorHex": "#F87171",
+      "endpointUrl": "https://api.trakt.tv",
+      "authorizedIntegration": true,
+      "defaultConfig": {
+        "pluginId": "plugin_trakt_authorized_sync",
+        "schemaVersion": 1,
+        "fields": [
+          {
+            "type": "com.example.domain.model.PluginConfigField.ToggleField",
+            "key": "auto_sync_watchlist",
+            "label": "Sync Watchlist Changes",
+            "description": "Queues Room watchlist changes when OAuth linking is configured.",
+            "enabled": false
+          },
+          {
+            "type": "com.example.domain.model.PluginConfigField.TextField",
+            "key": "sync_handle",
+            "label": "Profile Handle",
+            "description": "Optional public handle for watch-history connector diagnostics.",
+            "value": "",
+            "placeholder": "Enter profile handle"
+          }
+        ]
+      }
+    }
+  ]
+}

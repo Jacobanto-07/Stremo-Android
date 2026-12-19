@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <include domain="database" path="stremo_foundation.db" />
+    <include domain="sharedpref" path="stremo_crash_guard.xml" />
+    <exclude domain="sharedpref" path="stremo_provider_credentials.xml" />
+    <exclude domain="external" path="." />
+</full-backup-content>

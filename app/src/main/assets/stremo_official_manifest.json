@@ -1,0 +1,226 @@
+{
+  "schemaVersion": "1.1.0",
+  "repositoryId": "repo_stremo_official",
+  "name": "STREMO Official Registry",
+  "publisher": "STREMO Core Architecture",
+  "description": "Primary STREMO-owned JSON manifest index providing authorized catalog, metadata, subtitle, and diagnostics plugins.",
+  "trustTier": "OFFICIAL_STREMO",
+  "authorizedRepository": true,
+  "generatedAtIso": "2026-12-18T12:00:00Z",
+  "plugins": [
+    {
+      "id": "plugin_tmdb_official_catalog",
+      "name": "TMDB Authorized Catalog",
+      "summary": "Official TMDB v3 metadata, trending discovery, cast credits, season guides, and high-res poster indexing.",
+      "author": "STREMO Core",
+      "version": {
+        "major": 2,
+        "minor": 1,
+        "patch": 0
+      },
+      "category": "CATALOG_PROVIDER",
+      "capabilities": ["Trending Feed", "TMDB Search", "Cast & Seasons"],
+      "minAppVersionCode": 1,
+      "accentColorHex": "#38BDF8",
+      "endpointUrl": "https://api.themoviedb.org/3/configuration",
+      "authorizedIntegration": true,
+      "defaultConfig": {
+        "pluginId": "plugin_tmdb_official_catalog",
+        "schemaVersion": 1,
+        "fields": [
+          {
+            "type": "com.example.domain.model.PluginConfigField.ToggleField",
+            "key": "include_adult_filter",
+            "label": "Strict Family Rating Filter",
+            "description": "Filters adult listings during catalog discovery queries.",
+            "enabled": true
+          },
+          {
+            "type": "com.example.domain.model.PluginConfigField.SelectField",
+            "key": "poster_resolution",
+            "label": "Poster Artwork Tier",
+            "description": "Image resolution requested from TMDB CDN.",
+            "selectedOption": "High (w500 / w1280)",
+            "options": ["Balanced (w342)", "High (w500 / w1280)", "Original 4K"]
+          },
+          {
+            "type": "com.example.domain.model.PluginConfigField.TextField",
+            "key": "region_code",
+            "label": "Catalog Region ISO",
+            "description": "Two-letter ISO 3166-1 country code for release dates.",
+            "value": "US",
+            "placeholder": "e.g. US, GB, CA"
+          }
+        ]
+      }
+    },
+    {
+      "id": "plugin_stremo_sample_catalog",
+      "name": "STREMO Showcase Catalog",
+      "summary": "Offline-ready curated showcase catalog supplying editorial movies, series, and fallback artwork.",
+      "author": "STREMO Core",
+      "version": {
+        "major": 1,
+        "minor": 1,
+        "patch": 0
+      },
+      "category": "CATALOG_PROVIDER",
+      "capabilities": ["Offline Fallback", "Editorial Shelves", "Genre Indexing"],
+      "minAppVersionCode": 1,
+      "accentColorHex": "#8B5CF6",
+      "endpointUrl": "asset://stremo_official_manifest.json",
+      "authorizedIntegration": true,
+      "defaultConfig": {
+        "pluginId": "plugin_stremo_sample_catalog",
+        "schemaVersion": 1,
+        "fields": [
+          {
+            "type": "com.example.domain.model.PluginConfigField.ToggleField",
+            "key": "include_4k_tags",
+            "label": "Display 4K / HDR Badges",
+            "description": "Shows resolution metadata tags on catalog cards.",
+            "enabled": true
+          },
+          {
+            "type": "com.example.domain.model.PluginConfigField.SelectField",
+            "key": "default_sort",
+            "label": "Catalog Ordering",
+            "description": "Default sort order for showcase shelves.",
+            "selectedOption": "Editorial Curated",
+            "options": ["Editorial Curated", "Highest Rated", "Release Year"]
+          },
+          {
+            "type": "com.example.domain.model.PluginConfigField.TextField",
+            "key": "catalog_endpoint_url",
+            "label": "Authorized Catalog Feed URL",
+            "description": "Optional HTTPS STREMO provider catalog JSON URL supplying movies, episodes, and sources.",
+            "value": "",
+            "placeholder": "https://.../catalog.json"
+          }
+        ]
+      }
+    },
+    {
+      "id": "plugin_editorial_metadata",
+      "name": "Cinematic Metadata Enricher",
+      "summary": "Authorized cast credits, localized synopsis formatting, and parental maturity classification.",
+      "author": "STREMO Core",
+      "version": {
+        "major": 1,
+        "minor": 2,
+        "patch": 0
+      },
+      "category": "METADATA",
+      "capabilities": ["Cast Lists", "Synopsis Localization", "Ratings Schema"],
+      "minAppVersionCode": 1,
+      "accentColorHex": "#A78BFA",
+      "endpointUrl": "asset://stremo_official_manifest.json",
+      "authorizedIntegration": true,
+      "defaultConfig": {
+        "pluginId": "plugin_editorial_metadata",
+        "schemaVersion": 1,
+        "fields": [
+          {
+            "type": "com.example.domain.model.PluginConfigField.ToggleField",
+            "key": "show_cast_credits",
+            "label": "Include Cast Metadata",
+            "description": "Displays cast credits and character roles on detail views.",
+            "enabled": true
+          },
+          {
+            "type": "com.example.domain.model.PluginConfigField.SelectField",
+            "key": "rating_scale",
+            "label": "Score Presentation",
+            "description": "Format used for media ratings across TV and mobile.",
+            "selectedOption": "10-Point Decimal",
+            "options": ["10-Point Decimal", "Percentage Match"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "plugin_subtitles_contract",
+      "name": "Timed-Text Subtitle Engine",
+      "summary": "Authorized WebVTT, SRT, and CEA-708 closed-caption styling & language preference provider.",
+      "author": "STREMO Media Labs",
+      "version": {
+        "major": 1,
+        "minor": 0,
+        "patch": 0
+      },
+      "category": "SUBTITLES",
+      "capabilities": ["WebVTT / SRT", "TV Caption Scaling", "SDH Priority"],
+      "minAppVersionCode": 1,
+      "accentColorHex": "#34D399",
+      "endpointUrl": "asset://stremo_official_manifest.json",
+      "authorizedIntegration": true,
+      "defaultConfig": {
+        "pluginId": "plugin_subtitles_contract",
+        "schemaVersion": 1,
+        "fields": [
+          {
+            "type": "com.example.domain.model.PluginConfigField.SelectField",
+            "key": "subtitle_size",
+            "label": "10-Foot TV Caption Scale",
+            "description": "Preferred subtitle scale for Android TV and Firestick.",
+            "selectedOption": "Large (TV Optimized)",
+            "options": ["Standard", "Large (TV Optimized)", "Extra Large"]
+          },
+          {
+            "type": "com.example.domain.model.PluginConfigField.ToggleField",
+            "key": "auto_sdh",
+            "label": "Prefer SDH Captions",
+            "description": "Prioritize descriptive captions when available.",
+            "enabled": false
+          },
+          {
+            "type": "com.example.domain.model.PluginConfigField.TextField",
+            "key": "preferred_lang",
+            "label": "Primary Caption Language",
+            "description": "BCP-47 language tag for subtitle selection.",
+            "value": "en-US",
+            "placeholder": "e.g. en-US, es-ES, fr-FR"
+          },
+          {
+            "type": "com.example.domain.model.PluginConfigField.TextField",
+            "key": "external_subtitle_url",
+            "label": "Authorized Subtitle Track URL",
+            "description": "Optional HTTPS WebVTT (.vtt), SRT, or TTML subtitle track loaded by Media3.",
+            "value": "",
+            "placeholder": "https://.../captions.vtt"
+          }
+        ]
+      }
+    },
+    {
+      "id": "plugin_library_diagnostics",
+      "name": "Library & Focus Telemetry",
+      "summary": "Tracks Room database integrity, repository latency checks, and Firestick D-pad focus restoration.",
+      "author": "STREMO Core",
+      "version": {
+        "major": 1,
+        "minor": 2,
+        "patch": 1
+      },
+      "category": "UTILITY",
+      "capabilities": ["Room Integrity", "D-Pad Focus Check", "Latency Probes"],
+      "minAppVersionCode": 1,
+      "accentColorHex": "#67E8F9",
+      "endpointUrl": "asset://stremo_official_manifest.json",
+      "authorizedIntegration": true,
+      "defaultConfig": {
+        "pluginId": "plugin_library_diagnostics",
+        "schemaVersion": 1,
+        "fields": [
+          {
+            "type": "com.example.domain.model.PluginConfigField.ToggleField",
+            "key": "log_focus_events",
+            "label": "Track Focus Restoration",
+            "description": "Records D-pad navigation focus targets for TV diagnostics.",
+            "enabled": true
+          }
+        ]
+      }
+    }
+  ]
+}

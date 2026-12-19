@@ -1,0 +1,6 @@
+{
+  "name": "STREMO",
+  "description": "STREMO — Discover. Connect. Stream. Multi-device streaming application foundation for Android TV, Fire TV, Google TV, tablets, and smartphones.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

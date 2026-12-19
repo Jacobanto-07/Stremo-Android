@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="database" path="stremo_foundation.db" />
+        <exclude domain="sharedpref" path="stremo_crash_guard.xml" />
+        <exclude domain="sharedpref" path="stremo_provider_credentials.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="stremo_foundation.db" />
+        <exclude domain="sharedpref" path="stremo_provider_credentials.xml" />
+    </device-transfer>
+</data-extraction-rules>
