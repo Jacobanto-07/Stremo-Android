@@ -167,4 +167,66 @@ class StremoPhase6ProductionTest {
     assertNull(StremoCrashHandler.readLastCrash(context))
     composeRule.onNodeWithText("Crash Guard: Healthy").performScrollTo().assertIsDisplayed()
   }
+
+  @Test
+  fun backupAndDataExtractionRulesConsistentlyExcludeCrashGuardAndCredentials() {
+    data class RuleEntry(val section: String, val tag: String, val domain: String?, val path: String?)
+
+    fun parseXmlRules(xmlResId: Int): List<RuleEntry> {
+      val parser = context.resources.getXml(xmlResId)
+      val entries = mutableListOf<RuleEntry>()
+      var currentSection = ""
+      var eventType = parser.eventType
+      while (eventType != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+        when (eventType) {
+          org.xmlpull.v1.XmlPullParser.START_TAG -> {
+            when (parser.name) {
+              "full-backup-content", "cloud-backup", "device-transfer" -> currentSection = parser.name
+              "include", "exclude" ->
+                entries +=
+                  RuleEntry(
+                    section = currentSection,
+                    tag = parser.name,
+                    domain = parser.getAttributeValue(null, "domain"),
+                    path = parser.getAttributeValue(null, "path"),
+                  )
+            }
+          }
+          org.xmlpull.v1.XmlPullParser.END_TAG -> {
+            if (parser.name == "cloud-backup" || parser.name == "device-transfer") {
+              currentSection = ""
+            }
+          }
+        }
+        eventType = parser.next()
+      }
+      parser.close()
+      return entries
+    }
+
+    val legacyRules = parseXmlRules(R.xml.backup_rules)
+    val extractionRules = parseXmlRules(R.xml.data_extraction_rules)
+
+    val sensitivePrefs = listOf("stremo_crash_guard.xml", "stremo_provider_credentials.xml")
+    for (pref in sensitivePrefs) {
+      assertTrue(
+        "backup_rules.xml must exclude $pref",
+        legacyRules.any { it.section == "full-backup-content" && it.tag == "exclude" && it.domain == "sharedpref" && it.path == pref },
+      )
+      assertFalse(
+        "backup_rules.xml must not include $pref",
+        legacyRules.any { it.tag == "include" && it.path == pref },
+      )
+      for (section in listOf("cloud-backup", "device-transfer")) {
+        assertTrue(
+          "data_extraction_rules.xml ($section) must exclude $pref",
+          extractionRules.any { it.section == section && it.tag == "exclude" && it.domain == "sharedpref" && it.path == pref },
+        )
+        assertFalse(
+          "data_extraction_rules.xml ($section) must not include $pref",
+          extractionRules.any { it.section == section && it.tag == "include" && it.path == pref },
+        )
+      }
+    }
+  }
 }

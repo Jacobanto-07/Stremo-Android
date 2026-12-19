@@ -154,7 +154,7 @@ class MediaRepositoryImpl @Inject constructor(
           isTmdbConfigured = false,
           isSyncing = false,
           isUsingLiveTmdb = hasTmdb,
-          errorMessage = null,
+          errorMessage = if (hasTmdb) null else MISSING_KEY_MESSAGE,
         )
       return
     }
@@ -292,7 +292,7 @@ class MediaRepositoryImpl @Inject constructor(
           _syncState.value.copy(
             isSyncing = false,
             isUsingLiveTmdb = mediaDao.countTmdbMedia() > 0,
-            errorMessage = err.localizedMessage ?: "Unable to sync TMDB catalog",
+            errorMessage = formatTmdbError(err),
           )
       }
     }
@@ -325,7 +325,7 @@ class MediaRepositoryImpl @Inject constructor(
           }
         }
       }
-    }
+    }.onFailure { reportAuthFailureIfNeeded(it) }
   }
 
   override suspend fun loadSeasonEpisodes(seriesId: String, seasonNumber: Int) {
@@ -338,7 +338,7 @@ class MediaRepositoryImpl @Inject constructor(
       if (episodes.isNotEmpty()) {
         mediaDao.insertEpisodes(episodes)
       }
-    }
+    }.onFailure { reportAuthFailureIfNeeded(it) }
   }
 
   override suspend fun searchTmdbRemote(query: String): List<MediaItem> {
@@ -362,7 +362,7 @@ class MediaRepositoryImpl @Inject constructor(
       entities.map { entity ->
         mediaDao.getMediaByIdOnce(entity.id)?.toDomain() ?: entity.toDomain()
       }
-    }.getOrDefault(emptyList())
+    }.onFailure { reportAuthFailureIfNeeded(it) }.getOrDefault(emptyList())
   }
 
   override suspend fun discoverRemote(
@@ -444,6 +444,27 @@ class MediaRepositoryImpl @Inject constructor(
             }
           }
       }
-    }.getOrDefault(emptyList())
+    }.onFailure { reportAuthFailureIfNeeded(it) }.getOrDefault(emptyList())
+  }
+
+  private fun reportAuthFailureIfNeeded(error: Throwable) {
+    if (error is retrofit2.HttpException && (error.code() == 401 || error.code() == 403)) {
+      _syncState.value = _syncState.value.copy(errorMessage = INVALID_KEY_MESSAGE)
+    }
+  }
+
+  private fun formatTmdbError(error: Throwable): String {
+    if (error is retrofit2.HttpException && (error.code() == 401 || error.code() == 403)) {
+      return INVALID_KEY_MESSAGE
+    }
+    val raw = error.localizedMessage ?: "Unable to sync TMDB catalog."
+    return com.example.plugin.NetworkSecurityUtils.sanitizeSensitiveText(raw)
+  }
+
+  companion object {
+    const val MISSING_KEY_MESSAGE =
+      "TMDB_API_KEY is not configured. Add it in AI Studio Secrets to enable live TMDB discovery. Running in Sample Mode."
+    const val INVALID_KEY_MESSAGE =
+      "TMDB rejected the configured API key (HTTP 401/403). Verify TMDB_API_KEY in AI Studio Secrets. Keeping Sample Mode / cached catalog."
   }
 }

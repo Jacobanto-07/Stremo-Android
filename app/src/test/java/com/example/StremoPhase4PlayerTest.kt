@@ -48,6 +48,8 @@ import com.example.domain.repository.MediaRepository
 import com.example.domain.repository.PlaybackProgressRepository
 import com.example.domain.repository.SettingsRepository
 import com.example.domain.repository.UserSettings
+import androidx.media3.exoplayer.source.SilenceMediaSource
+import com.example.playback.Media3ExoPlayerEngine
 import com.example.playback.PlaybackSourceResolver
 import com.example.playback.PlayerSnapshot
 import com.example.playback.PluginPlaybackSourceResolver
@@ -636,6 +638,156 @@ class StremoPhase4PlayerTest {
     composeTestRule.onNodeWithTag("detail_play_button").performClick()
     assertEquals(Triple("sample_protocol_zero", 1, 1), playedArgs)
     composeTestRule.onNodeWithTag("detail_sources_section").performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
+  fun mediaDetailScreenShowsMovieResumeAndWatchNowWhenCompleted() {
+    val mediaRepo = FakePlayerMediaRepository()
+    val settingsRepo = FakePlayerSettingsRepository()
+    val progressRepo = PlaybackProgressRepositoryImpl(db.playbackDao())
+    val manifestClient = DefaultPluginManifestClient(context, OkHttpClient())
+    val pluginStore = PluginRepositoryStoreImpl(db.pluginDao(), manifestClient)
+
+    runBlocking {
+      progressRepo.saveProgress(
+        mediaId = "sample_aetheris_horizon",
+        seasonNumber = null,
+        episodeNumber = null,
+        episodeTitle = null,
+        positionMs = 95_000L,
+        durationMs = 600_000L,
+        sourcePluginId = "plugin_media3_source_adapter",
+        sourcePluginName = "Media3 Playback Adapter",
+        lastStreamUrl = "https://authorized.example.com/aetheris/master.m3u8",
+        lastFormat = StreamFormat.HLS,
+      )
+    }
+
+    val catalogViewModel = CatalogViewModel(mediaRepo, settingsRepo, progressRepo, pluginStore)
+    val tabletDevice =
+      DeviceAdaptation(
+        formFactor = StremoPlatformFormFactor.TABLET,
+        widthSizeClass = WindowWidthSizeClass.Expanded,
+        isHardwareTv = false,
+        isLandscape = true,
+        hasTouchscreen = true,
+        isFireTv = false,
+      )
+
+    composeTestRule.setContent {
+      Box(modifier = Modifier.requiredSize(1024.dp, 768.dp)) {
+        StremoTheme(deviceAdaptation = tabletDevice) {
+          MediaDetailScreen(
+            mediaId = "sample_aetheris_horizon",
+            onNavigateBack = {},
+            onPlayMedia = { _, _, _, _ -> },
+            viewModel = catalogViewModel,
+          )
+        }
+      }
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("detail_play_button").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Resume (01:35)").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("detail_resume_progress").assertIsDisplayed()
+
+    runBlocking {
+      progressRepo.markCompleted(
+        mediaId = "sample_aetheris_horizon",
+        seasonNumber = null,
+        episodeNumber = null,
+        episodeTitle = null,
+        durationMs = 600_000L,
+      )
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("Watch Now").assertIsDisplayed()
+  }
+
+  @Test
+  @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+  fun media3ExoPlayerEngineHandlesRetryAndSubtitleExceptionsWithRedactionAndRollback() {
+    val engine = Media3ExoPlayerEngine(context)
+    try {
+      var mode = "ok"
+      val seenSubtitlesOnRetry = mutableListOf<List<String>>()
+      engine.mediaSourceCreator = { _, subtitles ->
+        when (mode) {
+          "throw_retry" ->
+            throw IllegalStateException("Retry failed for https://provider.example/x?api_key=RETRY_SECRET_99")
+          "throw_sub" ->
+            throw IllegalArgumentException("Subtitle auth rejected Bearer SUB_TOKEN_42")
+          else -> {
+            seenSubtitlesOnRetry += subtitles.map { it.subtitleUrl }
+            SilenceMediaSource(60_000_000L)
+          }
+        }
+      }
+
+      val initialSubtitle =
+        AuthorizedSubtitleTrack(
+          id = "sub_init",
+          label = "English",
+          languageCode = "en",
+          subtitleUrl = "https://cdn.example.com/en.vtt",
+        )
+      val source =
+        AuthorizedPlaybackSource(
+          id = "src_test",
+          pluginId = "plugin_media3_source_adapter",
+          pluginName = "Media3 Playback Adapter",
+          label = "Authorized Test Stream",
+          streamUrl = "https://cdn.example.com/master.m3u8",
+          format = StreamFormat.HLS,
+          subtitleTracks = listOf(initialSubtitle),
+        )
+
+      engine.prepare(
+        source = source,
+        extraSubtitles = emptyList(),
+        startPositionMs = 0L,
+        preferredQualityProfile = "Auto (Up to 4K HDR)",
+        playWhenReady = false,
+      )
+      assertNull(engine.state.value.errorMessage)
+
+      mode = "throw_retry"
+      engine.retry()
+      val retryState = engine.state.value
+      assertFalse(retryState.isPlaying)
+      assertFalse(retryState.isBuffering)
+      assertFalse(retryState.isNetworkError)
+      assertEquals("Unable to Retry Playback", retryState.errorTitle)
+      val retryMsg = requireNotNull(retryState.errorMessage)
+      assertFalse(retryMsg.contains("RETRY_SECRET_99"))
+      assertTrue(retryMsg.contains("api_key=[REDACTED]"))
+
+      mode = "throw_sub"
+      val badSubtitle =
+        AuthorizedSubtitleTrack(
+          id = "sub_bad",
+          label = "Broken",
+          languageCode = "fr",
+          subtitleUrl = "https://cdn.example.com/broken.vtt",
+        )
+      engine.addAndSelectSubtitleTrack(badSubtitle)
+      val subState = engine.state.value
+      assertFalse(subState.isPlaying)
+      assertFalse(subState.isBuffering)
+      assertFalse(subState.isNetworkError)
+      assertEquals("Unable to Load Subtitles", subState.errorTitle)
+      val subMsg = requireNotNull(subState.errorMessage)
+      assertFalse(subMsg.contains("SUB_TOKEN_42"))
+      assertTrue(subMsg.contains("Bearer [REDACTED]"))
+
+      // Confirm broken subtitle was rolled back before subsequent retry
+      mode = "ok"
+      engine.retry()
+      assertNull(engine.state.value.errorMessage)
+      assertEquals(listOf("https://cdn.example.com/en.vtt"), seenSubtitlesOnRetry.last())
+    } finally {
+      engine.release()
+    }
   }
 }
 

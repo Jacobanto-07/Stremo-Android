@@ -29,15 +29,38 @@ annotation class PluginOkHttpClient
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
   private const val TMDB_BASE_URL = "https://api.themoviedb.org/3/"
-  private const val PLACEHOLDER_KEY = "YOUR_TMDB_API_KEY"
+  internal const val PLACEHOLDER_KEY = "YOUR_TMDB_API_KEY"
+
+  internal fun normalizeTmdbApiKey(rawKey: String?): String =
+    rawKey
+      ?.trim()
+      ?.takeIf {
+        it.isNotBlank() &&
+          it != PLACEHOLDER_KEY &&
+          !it.startsWith("YOUR_")
+      }
+      .orEmpty()
+
+  fun isTmdbKeyConfigured(rawKey: String? = BuildConfig.TMDB_API_KEY): Boolean =
+    normalizeTmdbApiKey(rawKey).isNotEmpty()
+
+  internal fun createTmdbAuthInterceptor(apiKey: String): Interceptor = Interceptor { chain ->
+    val original = chain.request()
+    val builder = original.newBuilder().header("Accept", "application/json")
+    if (apiKey.startsWith("eyJ")) {
+      // Supports TMDB v4 Read Access Bearer Tokens seamlessly
+      builder.header("Authorization", "Bearer $apiKey")
+    } else if (apiKey.isNotEmpty()) {
+      val updatedUrl =
+        original.url.newBuilder().addQueryParameter("api_key", apiKey).build()
+      builder.url(updatedUrl)
+    }
+    chain.proceed(builder.build())
+  }
 
   @Provides
   @TmdbApiKey
-  fun provideTmdbApiKey(): String =
-    BuildConfig.TMDB_API_KEY
-      .trim()
-      .takeIf { it.isNotBlank() && it != PLACEHOLDER_KEY }
-      .orEmpty()
+  fun provideTmdbApiKey(): String = normalizeTmdbApiKey(BuildConfig.TMDB_API_KEY)
 
   @Provides
   @Singleton
@@ -49,19 +72,7 @@ object NetworkModule {
   @Provides
   @Singleton
   fun provideTmdbOkHttpClient(@TmdbApiKey apiKey: String): OkHttpClient {
-    val authInterceptor = Interceptor { chain ->
-      val original = chain.request()
-      val builder = original.newBuilder().header("Accept", "application/json")
-      if (apiKey.startsWith("eyJ")) {
-        // Supports TMDB v4 Read Access Bearer Tokens seamlessly
-        builder.header("Authorization", "Bearer $apiKey")
-      } else if (apiKey.isNotEmpty()) {
-        val updatedUrl =
-          original.url.newBuilder().addQueryParameter("api_key", apiKey).build()
-        builder.url(updatedUrl)
-      }
-      chain.proceed(builder.build())
-    }
+    val authInterceptor = createTmdbAuthInterceptor(apiKey)
 
     val builder =
       OkHttpClient.Builder()

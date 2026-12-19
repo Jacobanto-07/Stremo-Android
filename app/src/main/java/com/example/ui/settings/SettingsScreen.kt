@@ -52,8 +52,7 @@ fun SettingsScreen(
   val context = LocalContext.current
   var lastCrash by remember(context) { mutableStateOf(StremoCrashHandler.readLastCrash(context)) }
   val isTmdbConfigured = remember {
-    val raw = BuildConfig.TMDB_API_KEY.trim()
-    raw.isNotBlank() && raw != "YOUR_TMDB_API_KEY"
+    com.example.data.di.NetworkModule.isTmdbKeyConfigured(BuildConfig.TMDB_API_KEY)
   }
 
   LazyColumn(
@@ -228,6 +227,14 @@ fun SettingsScreen(
               text = if (lastCrash == null) "Crash Guard: Healthy" else "Last Crash Recorded",
               color = if (lastCrash == null) StremoColors.StatusActive else StremoColors.StatusError,
               containerColor = StremoColors.MidnightNavy,
+            )
+          }
+          if (!isTmdbConfigured) {
+            Text(
+              text = "TMDB_API_KEY is not set. Configure it in AI Studio Secrets for live TMDB discovery; Sample Mode remains active.",
+              style = MaterialTheme.typography.bodySmall,
+              color = StremoColors.TextSecondary,
+              modifier = Modifier.testTag("settings_tmdb_missing_hint"),
             )
           }
           lastCrash?.let { crash ->

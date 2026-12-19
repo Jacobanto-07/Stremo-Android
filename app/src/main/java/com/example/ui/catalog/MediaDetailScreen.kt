@@ -284,13 +284,16 @@ fun MediaDetailScreen(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        val canResume = resumeTarget?.shouldResume == true
+        val activeResume = resumeTarget?.takeIf { it.shouldResume }
+        val canResume = activeResume != null
         val resumeLabel =
           when {
-            canResume && resumeTarget?.seasonNumber != null && resumeTarget.episodeNumber != null ->
-              "Resume S${resumeTarget.seasonNumber}E${resumeTarget.episodeNumber} (${PlayerViewModel.formatTimestamp(resumeTarget.positionMs)})"
-            canResume && resumeTarget != null ->
-              "Resume (${PlayerViewModel.formatTimestamp(resumeTarget.positionMs)})"
+            activeResume != null &&
+              activeResume.seasonNumber != null &&
+              activeResume.episodeNumber != null ->
+              "Resume S${activeResume.seasonNumber}E${activeResume.episodeNumber} (${PlayerViewModel.formatTimestamp(activeResume.positionMs)})"
+            activeResume != null ->
+              "Resume (${PlayerViewModel.formatTimestamp(activeResume.positionMs)})"
             item.type == MediaType.SERIES ->
               "Watch S${defaultLaunchSeason ?: 1}E${defaultLaunchEpisode ?: 1}"
             else -> "Watch Now"
@@ -413,20 +416,21 @@ fun MediaDetailScreen(
         }
       }
 
-      if (resumeTarget != null && resumeTarget.shouldResume && resumeTarget.progressFraction > 0f) {
+      val activeResumeProgress = resumeTarget?.takeIf { it.shouldResume && it.progressFraction > 0f }
+      if (activeResumeProgress != null) {
         Column(
           verticalArrangement = Arrangement.spacedBy(6.dp),
           modifier = Modifier.fillMaxWidth().testTag("detail_resume_progress"),
         ) {
           LinearProgressIndicator(
-            progress = { resumeTarget.progressFraction },
+            progress = { activeResumeProgress.progressFraction },
             color = StremoColors.ElectricBlue,
             trackColor = StremoColors.ElevatedNavy,
             modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(999.dp)),
           )
           Text(
             text =
-              "Saved resume point: ${PlayerViewModel.formatTimestamp(resumeTarget.positionMs)} / ${PlayerViewModel.formatTimestamp(resumeTarget.durationMs)}",
+              "Saved resume point: ${PlayerViewModel.formatTimestamp(activeResumeProgress.positionMs)} / ${PlayerViewModel.formatTimestamp(activeResumeProgress.durationMs)}",
             style = MaterialTheme.typography.labelSmall,
             color = StremoColors.TextSecondary,
           )

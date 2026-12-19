@@ -17,6 +17,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import com.example.domain.model.AuthorizedPlaybackSource
 import com.example.domain.model.AuthorizedSubtitleTrack
@@ -168,6 +169,29 @@ class Media3ExoPlayerEngine(
     return DefaultMediaSourceFactory(context).setDataSourceFactory(httpDataSourceFactory)
   }
 
+  internal var mediaSourceCreator:
+    (source: AuthorizedPlaybackSource, subtitles: List<AuthorizedSubtitleTrack>) -> MediaSource =
+    { source, subtitles ->
+      buildMediaSourceFactory(source.requestHeaders, source.streamUrl)
+        .createMediaSource(buildMediaItem(source, subtitles))
+    }
+
+  private fun handlePreparationError(title: String, fallbackMessage: String, error: Throwable) {
+    stopTicker()
+    _state.update {
+      it.copy(
+        isPlaying = false,
+        isBuffering = false,
+        errorTitle = title,
+        errorMessage =
+          com.example.plugin.NetworkSecurityUtils.sanitizeSensitiveText(
+            error.localizedMessage ?: fallbackMessage
+          ),
+        isNetworkError = false,
+      )
+    }
+  }
+
   private fun ensurePlayer(): ExoPlayer {
     playerInstance?.let { return it }
 
@@ -218,7 +242,6 @@ class Media3ExoPlayerEngine(
     val player = ensurePlayer()
     applyDefaultQualityConstraint(player, preferredQualityProfile)
 
-    val mediaItem = buildMediaItem(source, currentSubtitles)
     _state.update {
       it.copy(
         errorTitle = null,
@@ -230,26 +253,17 @@ class Media3ExoPlayerEngine(
     }
 
     try {
-      val mediaSource =
-        buildMediaSourceFactory(source.requestHeaders, source.streamUrl)
-          .createMediaSource(mediaItem)
+      val mediaSource = mediaSourceCreator(source, currentSubtitles)
       player.setMediaSource(mediaSource, startPositionMs.coerceAtLeast(0L))
       player.playWhenReady = playWhenReady
       player.prepare()
       syncPlayerMetrics()
     } catch (e: Exception) {
-      _state.update {
-        it.copy(
-          isPlaying = false,
-          isBuffering = false,
-          errorTitle = "Unable to Start Playback",
-          errorMessage =
-            com.example.plugin.NetworkSecurityUtils.sanitizeSensitiveText(
-              e.localizedMessage ?: "Failed to prepare authorized stream."
-            ),
-          isNetworkError = false,
-        )
-      }
+      handlePreparationError(
+        title = "Unable to Start Playback",
+        fallbackMessage = "Failed to prepare authorized stream.",
+        error = e,
+      )
     }
   }
 
@@ -305,12 +319,19 @@ class Media3ExoPlayerEngine(
         isBuffering = true,
       )
     }
-    val mediaSource =
-      buildMediaSourceFactory(source.requestHeaders, source.streamUrl)
-        .createMediaSource(buildMediaItem(source, currentSubtitles))
-    player.setMediaSource(mediaSource, resumePos)
-    player.playWhenReady = true
-    player.prepare()
+    try {
+      val mediaSource = mediaSourceCreator(source, currentSubtitles)
+      player.setMediaSource(mediaSource, resumePos)
+      player.playWhenReady = true
+      player.prepare()
+      syncPlayerMetrics()
+    } catch (e: Exception) {
+      handlePreparationError(
+        title = "Unable to Retry Playback",
+        fallbackMessage = "Failed to retry authorized stream.",
+        error = e,
+      )
+    }
   }
 
   override fun selectAudioTrack(option: PlaybackTrackOption) {
@@ -341,24 +362,40 @@ class Media3ExoPlayerEngine(
 
   override fun addAndSelectSubtitleTrack(track: AuthorizedSubtitleTrack) {
     val source = currentSource ?: return
-    val player = ensurePlayer()
-    val resumePos = player.currentPosition.coerceAtLeast(0L)
-    val wasPlaying = player.isPlaying
+    val previousSubtitles = currentSubtitles
+    var player: ExoPlayer? = null
+    var previousParams: androidx.media3.common.TrackSelectionParameters? = null
+    try {
+      val activePlayer = ensurePlayer()
+      player = activePlayer
+      previousParams = activePlayer.trackSelectionParameters
+      val resumePos = activePlayer.currentPosition.coerceAtLeast(0L)
+      val wasPlaying = activePlayer.isPlaying
 
-    currentSubtitles = (currentSubtitles.filterNot { it.subtitleUrl == track.subtitleUrl } + track)
-    player.trackSelectionParameters =
-      player.trackSelectionParameters
-        .buildUpon()
-        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-        .setPreferredTextLanguage(track.languageCode)
-        .build()
+      currentSubtitles = (currentSubtitles.filterNot { it.subtitleUrl == track.subtitleUrl } + track)
+      activePlayer.trackSelectionParameters =
+        activePlayer.trackSelectionParameters
+          .buildUpon()
+          .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+          .setPreferredTextLanguage(track.languageCode)
+          .build()
 
-    val mediaSource =
-      buildMediaSourceFactory(source.requestHeaders, source.streamUrl)
-        .createMediaSource(buildMediaItem(source, currentSubtitles))
-    player.setMediaSource(mediaSource, resumePos)
-    player.playWhenReady = wasPlaying
-    player.prepare()
+      val mediaSource = mediaSourceCreator(source, currentSubtitles)
+      activePlayer.setMediaSource(mediaSource, resumePos)
+      activePlayer.playWhenReady = wasPlaying
+      activePlayer.prepare()
+      syncPlayerMetrics()
+    } catch (e: Exception) {
+      currentSubtitles = previousSubtitles
+      if (player != null && previousParams != null) {
+        runCatching { player.trackSelectionParameters = previousParams }
+      }
+      handlePreparationError(
+        title = "Unable to Load Subtitles",
+        fallbackMessage = "Failed to load authorized subtitle track.",
+        error = e,
+      )
+    }
   }
 
   override fun selectVideoQuality(option: PlaybackTrackOption?) {

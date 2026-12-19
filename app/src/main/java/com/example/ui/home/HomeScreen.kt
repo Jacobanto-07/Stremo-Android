@@ -107,13 +107,42 @@ fun HomeScreen(
       ) {
         // Search entry point + TMDB live / sample status
         item(key = "home_header") {
-          HomeTopUtilityRow(
-            syncState = state.syncState,
-            showSampleBadges = state.showSampleBadges,
-            onOpenSearch = onOpenSearch,
-            onRefresh = viewModel::refreshCatalog,
-            modifier = Modifier.padding(horizontal = horizontalPadding),
-          )
+          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            HomeTopUtilityRow(
+              syncState = state.syncState,
+              showSampleBadges = state.showSampleBadges,
+              onOpenSearch = onOpenSearch,
+              onRefresh = viewModel::refreshCatalog,
+              modifier = Modifier.padding(horizontal = horizontalPadding),
+            )
+            state.syncState.errorMessage?.let { configError ->
+              Surface(
+                shape = RoundedCornerShape(12.dp),
+                color =
+                  if (state.syncState.isTmdbConfigured) StremoColors.StatusErrorContainer
+                  else StremoColors.SurfaceNavy,
+                border =
+                  BorderStroke(
+                    1.dp,
+                    if (state.syncState.isTmdbConfigured) StremoColors.StatusError.copy(alpha = 0.55f)
+                    else StremoColors.StatusWarning.copy(alpha = 0.45f),
+                  ),
+                modifier =
+                  Modifier.fillMaxWidth()
+                    .padding(horizontal = horizontalPadding)
+                    .testTag("home_tmdb_status_banner"),
+              ) {
+                Text(
+                  text = configError,
+                  style = MaterialTheme.typography.bodySmall,
+                  color =
+                    if (state.syncState.isTmdbConfigured) StremoColors.StatusError
+                    else StremoColors.StatusWarning,
+                  modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                )
+              }
+            }
+          }
         }
 
         // Featured Hero Banner
